@@ -1,0 +1,292 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        0
+      ],
+      "id": "97946a1e-a599-4ae2-b56c-3b6ca0d31545",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.adzuna.com/v1/api/jobs/{{ $json.country }}/search/1",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "app_id",
+              "value": "your_app_id"
+            },
+            {
+              "name": "app_key",
+              "value": "your_app_key"
+            },
+            {
+              "name": "what",
+              "value": "summer internship"
+            },
+            {
+              "name": "results_per_page",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "ea00715d-1bbd-4b01-b3ac-7469e0963789",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const countries = ['gb', 'de', 'at', 'nl', 'pl'];\n\nreturn countries.map(country => ({ json: { country } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "61d4c611-f210-46e0-81b6-e78e54bd6a95",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        16
+      ],
+      "id": "ed123f32-0707-4a7d-9ec1-d4202aae6b53",
+      "name": "Wait",
+      "webhookId": "35f1edc7-4f01-40c1-baaf-31f2f9e00b6a"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c3898dc4-6308-4d0f-b91f-5f9d8518a093",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.jobs) staticData.jobs = [];\n\nconst keywords = [\n  'engineer', 'engineering', 'robotics', 'embedded', 'firmware',\n  'hardware', 'electronics', 'mechatronics', 'automation', 'control',\n  'software', 'developer', 'IoT', 'FPGA', 'microcontroller',\n  'machine learning', 'artificial intelligence', 'computer vision',\n  'R&D', 'research', 'technical', 'intern', 'trainee',\n  'ingeniør', 'elektronikk', 'automasjon', 'robotikk'\n];\n\nconst filtered = items.flatMap(item => item.json.results || []).filter(job => {\n  const title = (job.title || '').toLowerCase();\n  const description = (job.description || '').toLowerCase();\n  return keywords.some(k => title.includes(k.toLowerCase()) || description.includes(k.toLowerCase()));\n});\n\nfiltered.forEach(job => {\n  staticData.jobs.push({\n    title: job.title,\n    company: job.company.display_name,\n    location: job.location.display_name,\n    url: job.redirect_url,\n    posted: job.created,\n  });\n});\n\nreturn filtered.length > 0 ? filtered.map(j => ({ json: j })) : [{ json: { empty: true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "86b3c0dd-b7ed-41ca-904a-3b1be6f10911",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst jobs = staticData.jobs || [];\nstaticData.jobs = [];\n\nconst lines = jobs.map(job => \n  `**${job.title}** at ${job.company} — ${job.location}\\n${job.url}`\n);\n\n// Split into chunks under 1900 chars\nconst messages = [];\nlet current = '🔍 **New Internships Found:**\\n\\n';\n\nfor (const line of lines) {\n  if ((current + line).length > 1900) {\n    messages.push(current);\n    current = '';\n  }\n  current += line + '\\n\\n';\n}\nif (current) messages.push(current);\n\nreturn messages.map(content => ({ json: { content } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        -112
+      ],
+      "id": "a3b0d16a-63a3-46f9-a46b-0140b57dec6f",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://discord.com/api/webhooks/your_webhook_id/your_webhook_token",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{ $json.content }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        640,
+        -160
+      ],
+      "id": "b820fe10-1ef3-4ee1-8375-56ddc588d912",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        464,
+        -144
+      ],
+      "id": "a3b7aca9-8608-47b5-a475-e67dd2c914e1",
+      "name": "Wait1",
+      "webhookId": "3eb28b61-1f92-4449-85a1-03335d49c89e"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        320,
+        -112
+      ],
+      "id": "4e72484d-8233-4804-b754-c4801aae4de6",
+      "name": "Loop Over Items1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fcd2db8c-4818-4848-ade6-c94bdbfb913d",
+  "meta": {
+    "instanceId": "8662ae9d7d76817c620e77ec200a5780b3f54e95e0e8451fe762ed9ec16ea507"
+  },
+  "id": "emBv3dRfRM3NNNWM",
+  "tags": []
+}
